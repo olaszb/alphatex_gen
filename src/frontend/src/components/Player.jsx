@@ -9,15 +9,27 @@ const Player = () => {
     const [playing, setPlaying] = useState(false);
 
     useEffect(() => {
+        // stores a reference to the browser's real, unmodified connect method before we overwrite it.
         const origConnect = AudioNode.prototype.connect;
+        // we overwrite the connect function which gets called by alphatab,
+        // the whole pipeline is:
+        //  we store the original connect -> we replace it with a wrapper -> when anything calls the connect the wrapper runs
+        // -> when alphatab tries to connect to the speaker (AudioDestinationNode) the wrapper runs
+        // -> creates the metal chain, waits for the promise to be completed ->
+        // -> the chain connects the effects together which run the wrapper, but skip the if and connect normally
+        // -> at the end of the chain it calls the connect with the speaker
         AudioNode.prototype.connect = function(destination, ...args) {
-            if (destination instanceof AudioDestinationNode && !this._isMetalMaster) {
+            // true only when a node is trying to connect directly to the speakers
+            if (destination instanceof AudioDestinationNode) {
+                // grabs the exact AudioContext that AlphaTab created internally.
                 const ctx = destination.context;
 
+                // create the metal chain if it doesn't exist
                 if (!ctx._metalChainPromise) {
                     ctx._metalChainPromise = createMetalChain(ctx, `${import.meta.env.BASE_URL}ir/cab.wav`, origConnect);
                 }
 
+                // plug AlphaTab's output node (this) into preGain (chain.input) instead of the speakers.
                 ctx._metalChainPromise.then(chain => {
                     origConnect.call(this, chain.input, ...args);
                 })
@@ -75,7 +87,7 @@ const Player = () => {
 	async function createMetalChain(audioCtx, irUrl, origConnect) {
 		// tightens the low end before hitting distortion
 		const preGain = audioCtx.createGain();
-		preGain.gain.value = 6.0;
+		preGain.gain.value = 8.0;
 
 		// high-pass filter to cut muddy sub-bass before distortion
 		const tightFilter = audioCtx.createBiquadFilter();
@@ -84,7 +96,7 @@ const Player = () => {
 
 		// WaveShaper distortion
 		const dist = audioCtx.createWaveShaper();
-		dist.curve = makeDistortionCurve(600); // higher = heavier gain
+		dist.curve = makeDistortionCurve(1000); // higher = heavier gain
 		dist.oversample = '4x';
 
 		// Cabinet Impulse Response (IR) via ConvolverNode
@@ -98,7 +110,6 @@ const Player = () => {
 		// post-gain / master volume
 		const master = audioCtx.createGain();
 		master.gain.value = 5; 
-		master._isMetalMaster = true;
 
 		// connect the chain: preGain -> tightFilter -> dist -> cab -> master -> speakers
 		preGain.connect(tightFilter);
