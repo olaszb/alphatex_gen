@@ -3,6 +3,7 @@
 # Frontend
  - I created a web page with React to visualize the tabs and to have the ability to play them back aswell.
  - For a better listening experience I first downloaded a custom distorted guitar soundfont.
+ (https://www.musical-artifacts.com/artifacts/1777)
  - After that for more distortion I intercepted alphaTab's audio output and rerouted it through a custom Web Audio API signal chain (pre-gain -> high-pass filter -> distortion -> cabinet IR -> master volume)
 
  **How the interception works**

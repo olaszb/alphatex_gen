@@ -2,17 +2,17 @@
 
 /* vertical playhead line */
 .at-cursor-beat {
-  background: rgba(59, 130, 246, 0.75); /* Blue line */
+  background: oklch(58.6% 0.253 17.585); /* Blue line */
   width: 3px;
 }
 
 /* highlights the entire current bar */
 .at-cursor-bar {
-  background: rgba(59, 130, 246, 0.12);
+  background: oklch(58.6% 0.253 17.585 / 0.12);
 }
 
 /* highlights the currently playing note/fret */
 .at-highlight * {
-  fill: #2563eb;
-  stroke: #2563eb;
+  fill: oklch(58.6% 0.253 17.585);
+  stroke: oklch(58.6% 0.253 17.585);
 }
