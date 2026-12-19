@@ -184,6 +184,14 @@ class Tokenizer:
 
         return data
 
+    def tokenize_text(self, text, simplify=True):
+        # run the full pipeline on text and return a list of cleaned tracks
+        data = self.split_data(text)
+        data = self.remove_unwanted_tracks(data)
+        data = [self.remove_unwanted_tags(D, simplify) for D in data]
+
+        return data
+
 
     def detokenize(self, tokens, filename):
         out_dir = Path("detokenized")

@@ -1,6 +1,6 @@
 import { AlphaTabApi, synth} from '@coderline/alphatab';
 import { useEffect, useRef, useState} from 'react';
-import songTex from '../songs/falling_apart_fixed.tex?raw';
+import songTex from '../../../alphatex_gen/detokenized/attack_fixed.tex?raw';
 
 const Player = () => {
     const elementRef = useRef(null);

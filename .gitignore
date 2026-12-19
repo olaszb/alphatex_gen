@@ -10,4 +10,9 @@ wheels/
 .venv
 
 # Data Files
-data
+data/
+*.jsonl
+dataset.jsonl
+detokenized/
+
+.vscode/
