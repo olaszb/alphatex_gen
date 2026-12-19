@@ -1,10 +1,14 @@
 import re
 import sys
 
+# Regular expressions to match duration tokens
 DUR_TOKEN_RE = re.compile(r'^:(1|2|4|8|16|32|64)$')
+# Regular expression to match tokens that explicitly set the duration for a single note (e.g., 4.5.4)
 HAS_EXPLICIT_DUR_RE = re.compile(
-    r'^(?:r|\d+\.\d+|.*\))\.(1|2|4|8|16|32|64)(\{[^}]+\})?$'
+    r'^(?:r|\d+\.\d+(?:\{[^}]+\})?|.*\))\.(1|2|4|8|16|32|64)(?:\{[^}]+\})?$'
 )
+# Catches the end of a multi-token effect block that has a duration, e.g. "0)}.2"
+EFFECT_END_DUR_RE = re.compile(r'\}\.(1|2|4|8|16|32|64)(?:\{[^}]+\})?$')
 
 def fix_alphatex_durations(text: str) -> str:
     section_dur = None
@@ -24,37 +28,44 @@ def fix_alphatex_durations(text: str) -> str:
         # split the line
         tokens = stripped.split()
         out = []
+        brace_depth = 0
         for tok in tokens:
             if tok == '|':
                 out.append(tok)
                 continue
 
             # if the token is a time signature we set the section signature and append it
-            if DUR_TOKEN_RE.fullmatch(tok):
+            if brace_depth == 0 and DUR_TOKEN_RE.fullmatch(tok):
                 section_dur = tok
                 need_restore = False
                 out.append(tok)
                 continue
 
             # if we are not in a chord and need to restore the section duration
-            if not in_chord and need_restore and section_dur:
+            if brace_depth == 0 and not in_chord and need_restore and section_dur:
                 if not HAS_EXPLICIT_DUR_RE.fullmatch(tok):
                     out.append(section_dur)
                     need_restore = False
 
+            # track brace depth before checking in_chord so "(0 0 3..)" inside a bend doesn't fool the chord tracker
+            prev_depth = brace_depth
+            brace_depth += tok.count('{') - tok.count('}')
+
             # if the token is the start of a chord
-            if tok.startswith('(') and ')' not in tok:
-                in_chord = True
+            if prev_depth == 0 and brace_depth == 0:
+                if tok.startswith('(') and ')' not in tok:
+                    in_chord = True
+                #if the token is the end of a chord
+                elif ')' in tok:
+                    in_chord = False
 
             out.append(tok)
 
-            #if the token is the end of a chord
-            if ')' in tok:
-                in_chord = False
-
             # if the token explicitly sets the duration for a single note (eg. 4.5.4)
-            if HAS_EXPLICIT_DUR_RE.fullmatch(tok):
-                need_restore = True
+            # or if the token is the end of a multi-token effect block that has a duration (eg. 0)}.2)
+            if brace_depth == 0:
+                if HAS_EXPLICIT_DUR_RE.fullmatch(tok) or EFFECT_END_DUR_RE.search(tok):
+                    need_restore = True
 
         fixed_lines.append(' '.join(out))
 
