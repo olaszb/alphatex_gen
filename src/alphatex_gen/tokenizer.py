@@ -1,3 +1,5 @@
+from pathlib import Path
+
 class Tokenizer:
 
     def load_data(self, filename):
@@ -181,3 +183,60 @@ class Tokenizer:
         data = [self.remove_unwanted_tags(D, simplify) for D in data]
 
         return data
+
+
+    def detokenize(self, tokens, filename):
+        out_dir = Path("detokenized")
+        out_dir.mkdir(parents=True, exist_ok=True)
+        filename = out_dir / filename
+        i = 0
+        with open(filename, "w", encoding="utf-8") as file:
+            # write the header
+            file.write(f"\\title \"{filename.stem}\"\n")
+            file.write(f"\\instrument 0\n")
+            while i < len(tokens):
+                token = tokens[i]
+                # tuning needs to be in parentheses in the new alphatab format, 
+                # so we collect all the tuning tokens until the next tag or bar line
+                if token == "\\tuning":
+                    file.write(f"{token} (")
+                    i += 1
+                    tuning_tokens = []
+                    while i < len(tokens) and not tokens[i].startswith(":") \
+                        and not tokens[i].startswith("\\") and not tokens[i].startswith("|") \
+                        and not tokens[i].startswith(".") and not tokens[i].startswith("(") and not tokens[i][:1].isdigit():
+                        tuning_tokens.append(tokens[i])
+                        i += 1
+                    file.write(" ".join(tuning_tokens))
+                    file.write(")\n")
+                    continue
+                if token == "|":
+                    file.write("|\n")
+                    i += 1
+                    continue
+                # omit spaces when we run into chord openings and closings, or when we have a duration token after a note or rest
+                elif i+1 < len(tokens) and token == "(":
+                    file.write(f"({tokens[i+1]} ")
+                    i += 2
+                    continue
+                elif i+1 < len(tokens) and tokens[i+1].startswith("."):
+                    file.write(f"{token}{tokens[i+1]} ")
+                    i += 2
+                    continue
+                elif i+1 < len(tokens) and tokens[i+1] == ")":
+                    if i+2 < len(tokens) and tokens[i+2].startswith("."):
+                        file.write(f"{token}{tokens[i+1]}{tokens[i+2]} ")
+                        i += 3
+                        continue
+                    else:
+                        file.write(f"{token}) ")
+                        i += 2
+                        continue
+                else:
+                    file.write(f"{token} ")
+                    i += 1
+                    continue
+            file.write("\n")
+
+                
+
